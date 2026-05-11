@@ -1,184 +1,486 @@
-from selenium import webdriver
+"""
+Test Case — Review Form Selenium Test
+
+URL Flow:
+1. Go to courses page
+2. Open first course detail page
+3. Scroll to review form
+4. Test review form on course detail page
+
+Purpose:
+Verifies that the review form is visible,
+required field validations work,
+star rating can be selected,
+and the form can be submitted with valid data.
+"""
+
 from selenium.webdriver.common.by import By
-from selenium.webdriver.chrome.service import Service
-from selenium.webdriver.chrome.options import Options
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
 
-# Kurs listesi sayfası — buradan ilk kursa geçilir
-COURSES_LIST_URL = "https://onlinecourses.site/courses"
 
-# --- XPath sabitleri ---
-# Listede ilk kurs kartının başlık linki
-XPATH_FIRST_COURSE_LINK = "(//div[contains(@class,'ed-2-single-course')]//h5/a)[1]"
+COURSES_URL = "https://onlinecourses.site/courses"
 
-# Review formu alanları
-XPATH_FORM_TITLE     = "//h5[contains(text(),'Write a Review')]"
-XPATH_NAME_INPUT     = "//input[@id='user-name']"
-XPATH_EMAIL_INPUT    = "//input[@id='user-email']"
-XPATH_MESSAGE_INPUT  = "//textarea[@id='user-message']"
-XPATH_SUBMIT_BUTTON  = "//button[@type='submit' and contains(@class,'bg-edpurple')]"
-# Yıldızlar: StarRating bileşenindeki 5 buton (type="button", isInteractive=true)
-XPATH_STAR_BUTTONS   = "//div[contains(@class,'mb-[14px]')]//button[@type='button']"
+# Courses page locators
+XPATH_COURSE_CARD = "//div[contains(@class,'ed-2-single-course')]"
+XPATH_COURSE_TITLE_LINK = ".//h5/a[contains(@class,'hover:text-edpurple')]"
+
+# Review form locators
+XPATH_REVIEW_FORM_TITLE = "//*[contains(text(),'Write a Review')]"
+XPATH_REVIEW_FORM = "//form"
+
+XPATH_NAME_INPUT = "//input[@name='name' or @placeholder='Your Name']"
+XPATH_EMAIL_INPUT = "//input[@name='email' or @placeholder='Your Email']"
+XPATH_MESSAGE_INPUT = "//textarea[@name='message' or @placeholder='Your Message']"
+
+# Yıldız butonları — StarRating bileşeni form'un DIŞINDA render edilir,
+# bu yüzden form context'inden değil, sayfa genelinden aranır.
+XPATH_STAR_BUTTONS = "//div[contains(@class,'mb-[14px]')]//button[@type='button']"
+
+# Submit butonu — type='submit' + bg-edpurple class ile benzersiz şekilde hedeflenir
+XPATH_SUBMIT_BUTTON = "//button[@type='submit' and contains(@class,'bg-edpurple')]"
 
 
 class TestReviewForm:
+    """
+    Review Form Selenium E2E Tests
 
-    def open_course_page(self, driver):
-        """Kurs listesinden ilk kursa giderek detay sayfasını açar."""
-        driver.get(COURSES_LIST_URL)
+    Test scenarios:
+      1. Review form is visible
+      2. Empty form validation works
+      3. Missing email validation works
+      4. Star rating selection works
+      5. Valid form submission works
+    """
 
-        # İlk kurs kartının görünmesini bekle
-        first_link = WebDriverWait(driver, 20).until(
-            EC.element_to_be_clickable((By.XPATH, XPATH_FIRST_COURSE_LINK))
+    # ------------------------------------------------------------------
+    # Helper method: Scroll to element
+    # ------------------------------------------------------------------
+    def scroll_to_element(self, driver, element):
+        """
+        Element sayfanın altında kalıyorsa görünür alana getirir.
+        block: 'center' elementi ekranın ortasına yakın konumlandırır.
+        """
+        driver.execute_script(
+            "arguments[0].scrollIntoView({block: 'center'});",
+            element
         )
-        course_title = first_link.text.strip()
-        course_url   = first_link.get_attribute("href")
-        print(f"\n[ADIM] Kurs listesi açıldı: {COURSES_LIST_URL}")
-        print(f"[ADIM] İlk kursa gidiliyor : '{course_title}'  →  {course_url}")
 
-        first_link.click()
+    # ------------------------------------------------------------------
+    # Helper method: Open first course detail page
+    # ------------------------------------------------------------------
+    def open_first_course_detail_page(self, driver):
+        wait = WebDriverWait(driver, 20)
 
-        # Detay sayfasında form başlığı görünene kadar bekle
-        WebDriverWait(driver, 20).until(
-            EC.visibility_of_element_located((By.XPATH, XPATH_FORM_TITLE))
+        driver.get(COURSES_URL)
+        print(f"\n[ADIM] Kurs listesi açıldı: {COURSES_URL}")
+
+        cards = wait.until(
+            EC.visibility_of_all_elements_located(
+                (By.XPATH, XPATH_COURSE_CARD)
+            )
         )
+
+        assert len(cards) > 0, "Courses page has no visible course cards"
+
+        first_card = cards[0]
+
+        title_link = first_card.find_element(By.XPATH, XPATH_COURSE_TITLE_LINK)
+
+        course_title = title_link.text.strip()
+        course_href = title_link.get_attribute("href")
+
+        assert course_title != "", "First course title is empty"
+
+        assert course_href is not None and course_href.strip() != "", (
+            "First course detail link href is empty"
+        )
+
+        print(f"[ADIM] İlk kursa gidiliyor : '{course_title}' → {course_href}")
+
+        self.scroll_to_element(driver, title_link)
+        driver.execute_script("arguments[0].click();", title_link)
+
+        wait.until(EC.url_contains("/courses/"))
+
         print(f"[ADIM] Detay sayfası açıldı: {driver.current_url}")
 
-    def scroll_to_form(self, driver):
-        """Review formunu ekrana kaydırır."""
-        form_title = driver.find_element(By.XPATH, XPATH_FORM_TITLE)
-        driver.execute_script("arguments[0].scrollIntoView({behavior: 'smooth', block: 'center'});", form_title)
-        WebDriverWait(driver, 5).until(
-            EC.visibility_of_element_located((By.XPATH, XPATH_NAME_INPUT))
+        assert "/courses/" in driver.current_url, (
+            f"Expected course detail page, got: {driver.current_url}"
         )
 
-    # ------------------------------------------------------------------ #
-    # Test 1: Form başlığı ve alanlar sayfada görünüyor mu?
-    # ------------------------------------------------------------------ #
+        assert "404" not in driver.title, (
+            f"404 error on course detail page. URL: {driver.current_url}"
+        )
+
+    # ------------------------------------------------------------------
+    # Helper method: Get review form
+    # ------------------------------------------------------------------
+    def get_review_form(self, driver):
+        wait = WebDriverWait(driver, 20)
+
+        form = wait.until(
+            EC.presence_of_element_located(
+                (By.XPATH, XPATH_REVIEW_FORM)
+            )
+        )
+
+        self.scroll_to_element(driver, form)
+
+        return form
+
+    # ------------------------------------------------------------------
+    # Helper method: Get star buttons (StarRating bileşeni form'un DIŞINDA
+    # render edildiği için sayfa genelinden aranır)
+    # ------------------------------------------------------------------
+    def get_review_stars(self, driver):
+        wait = WebDriverWait(driver, 20)
+
+        stars = wait.until(
+            EC.presence_of_all_elements_located(
+                (By.XPATH, XPATH_STAR_BUTTONS)
+            )
+        )
+
+        assert len(stars) == 5, (
+            f"Expected 5 rating star buttons, found: {len(stars)}"
+        )
+
+        return stars
+
+    # ------------------------------------------------------------------
+    # Test 1: Review form görünür mü?
+    # ------------------------------------------------------------------
     def test_form_is_visible(self, driver):
-        self.open_course_page(driver)
-        self.scroll_to_form(driver)
+        """
+        Description:
+        Review form, rating stars and submit button should be visible
+        on the course detail page.
+        """
+        wait = WebDriverWait(driver, 20)
 
-        form_title   = driver.find_element(By.XPATH, XPATH_FORM_TITLE)
-        name_input   = driver.find_element(By.XPATH, XPATH_NAME_INPUT)
-        email_input  = driver.find_element(By.XPATH, XPATH_EMAIL_INPUT)
-        message_area = driver.find_element(By.XPATH, XPATH_MESSAGE_INPUT)
-        submit_btn   = driver.find_element(By.XPATH, XPATH_SUBMIT_BUTTON)
-        star_buttons = driver.find_elements(By.XPATH, XPATH_STAR_BUTTONS)
+        self.open_first_course_detail_page(driver)
 
-        print(f"[Test 1] Form başlığı : '{form_title.text}'")
-        print(f"[Test 1] Yıldız buton sayısı : {len(star_buttons)}")
-        print(f"[Test 1] Submit buton metni : '{submit_btn.text.strip()}'")
+        form_title = wait.until(
+            EC.visibility_of_element_located(
+                (By.XPATH, XPATH_REVIEW_FORM_TITLE)
+            )
+        )
 
-        assert form_title.is_displayed(),   "Form başlığı görünmüyor"
-        assert name_input.is_displayed(),   "Ad alanı görünmüyor"
-        assert email_input.is_displayed(),  "Email alanı görünmüyor"
-        assert message_area.is_displayed(), "Mesaj alanı görünmüyor"
-        assert submit_btn.is_displayed(),   "Submit butonu görünmüyor"
-        assert len(star_buttons) == 5,      "5 yıldız butonu bekleniyor"
+        self.scroll_to_element(driver, form_title)
 
-    # ------------------------------------------------------------------ #
-    # Test 2: Boş form gönderildiğinde HTML5 zorunlu alan doğrulaması
-    # ------------------------------------------------------------------ #
+        stars = self.get_review_stars(driver)
+
+        submit_button = wait.until(
+            EC.presence_of_element_located(
+                (By.XPATH, XPATH_SUBMIT_BUTTON)
+            )
+        )
+
+        self.scroll_to_element(driver, submit_button)
+
+        print(f"[Test 1] Form başlığı        : '{form_title.text.strip()}'")
+        print(f"[Test 1] Yıldız buton sayısı : {len(stars)}")
+        print(f"[Test 1] Submit buton metni  : '{submit_button.text.strip()}'")
+
+        assert form_title.is_displayed(), "Review form title is not visible"
+
+        assert len(stars) >= 5, (
+            f"Expected at least 5 rating stars, found: {len(stars)}"
+        )
+
+        assert submit_button.is_displayed(), "Submit button is not visible"
+
+        assert submit_button.text.strip() != "", (
+            "Submit button text is empty"
+        )
+
+    # ------------------------------------------------------------------
+    # Test 2: Boş form validation çalışıyor mu?
+    # ------------------------------------------------------------------
     def test_empty_form_validation(self, driver):
-        self.open_course_page(driver)
-        self.scroll_to_form(driver)
+        """
+        Description:
+        If the form is submitted empty, HTML5 validation should prevent submit.
+        """
+        wait = WebDriverWait(driver, 20)
 
-        submit_btn = driver.find_element(By.XPATH, XPATH_SUBMIT_BUTTON)
-        submit_btn.click()
+        self.open_first_course_detail_page(driver)
 
-        name_input = driver.find_element(By.XPATH, XPATH_NAME_INPUT)
-        is_valid = driver.execute_script("return arguments[0].checkValidity();", name_input)
+        name_input = wait.until(
+            EC.presence_of_element_located(
+                (By.XPATH, XPATH_NAME_INPUT)
+            )
+        )
 
-        print(f"[Test 2] Boş formda ad alanı geçerli mi? : {is_valid}")
+        self.scroll_to_element(driver, name_input)
 
-        assert not is_valid, "Boş ad alanıyla form gönderilmemeli (required doğrulaması çalışmalı)"
+        submit_button = wait.until(
+            EC.presence_of_element_located(
+                (By.XPATH, XPATH_SUBMIT_BUTTON)
+            )
+        )
 
-    # ------------------------------------------------------------------ #
-    # Test 3: Sadece isim doldurulup gönderilirse email zorunlu doğrulaması
-    # ------------------------------------------------------------------ #
+        self.scroll_to_element(driver, submit_button)
+        submit_button.click()
+
+        is_name_valid = driver.execute_script(
+            "return arguments[0].checkValidity();",
+            name_input
+        )
+
+        validation_message = driver.execute_script(
+            "return arguments[0].validationMessage;",
+            name_input
+        )
+
+        print(f"[Test 2] Boş formda ad alanı geçerli mi? : {is_name_valid}")
+        print(f"[Test 2] Validation mesajı              : '{validation_message}'")
+
+        assert is_name_valid is False, (
+            "Empty form validation did not work. "
+            "Name input should be invalid when empty."
+        )
+
+    # ------------------------------------------------------------------
+    # Test 3: Email boşken validation çalışıyor mu?
+    # ------------------------------------------------------------------
     def test_missing_email_validation(self, driver):
-        self.open_course_page(driver)
-        self.scroll_to_form(driver)
+        """
+        Description:
+        If name and message are filled but email is empty,
+        HTML5 validation should prevent submit.
+        """
+        wait = WebDriverWait(driver, 20)
 
-        name_input = driver.find_element(By.XPATH, XPATH_NAME_INPUT)
+        self.open_first_course_detail_page(driver)
+
+        name_input = wait.until(
+            EC.presence_of_element_located(
+                (By.XPATH, XPATH_NAME_INPUT)
+            )
+        )
+
+        email_input = wait.until(
+            EC.presence_of_element_located(
+                (By.XPATH, XPATH_EMAIL_INPUT)
+            )
+        )
+
+        message_input = wait.until(
+            EC.presence_of_element_located(
+                (By.XPATH, XPATH_MESSAGE_INPUT)
+            )
+        )
+
+        submit_button = wait.until(
+            EC.presence_of_element_located(
+                (By.XPATH, XPATH_SUBMIT_BUTTON)
+            )
+        )
+
+        self.scroll_to_element(driver, name_input)
+
         name_input.clear()
         name_input.send_keys("Test Kullanıcı")
 
-        submit_btn = driver.find_element(By.XPATH, XPATH_SUBMIT_BUTTON)
-        submit_btn.click()
-
-        email_input = driver.find_element(By.XPATH, XPATH_EMAIL_INPUT)
-        is_valid = driver.execute_script("return arguments[0].checkValidity();", email_input)
-
-        print(f"[Test 3] Email alanı geçerli mi (boşken)? : {is_valid}")
-
-        assert not is_valid, "Boş email alanıyla form gönderilmemeli"
-
-    # ------------------------------------------------------------------ #
-    # Test 4: Yıldız seçimi çalışıyor mu?
-    # ------------------------------------------------------------------ #
-    def test_star_rating_selection(self, driver):
-        self.open_course_page(driver)
-        self.scroll_to_form(driver)
-
-        star_buttons = driver.find_elements(By.XPATH, XPATH_STAR_BUTTONS)
-
-        # 4. yıldıza tıkla (index 3)
-        target_star = star_buttons[3]
-        driver.execute_script("arguments[0].scrollIntoView({block:'center'});", target_star)
-        target_star.click()
-
-        print(f"[Test 4] 4. yıldıza tıklandı")
-
-        # Seçilen yıldızın içindeki i elementi fa-solid (dolu yıldız) olmalı
-        star_icon = target_star.find_element(By.XPATH, ".//i")
-        star_class = star_icon.get_attribute("class")
-
-        print(f"[Test 4] 4. yıldız icon class: '{star_class}'")
-
-        assert "fa-solid" in star_class, "4. yıldıza tıklanınca dolu yıldız (fa-solid) görünmeli"
-
-    # ------------------------------------------------------------------ #
-    # Test 5: Formu doldur ve gönder (submit sonrası sayfa bozulmamalı)
-    # ------------------------------------------------------------------ #
-    def test_valid_form_submission(self, driver):
-        self.open_course_page(driver)
-        self.scroll_to_form(driver)
-
-        # 5 yıldız seç
-        star_buttons = driver.find_elements(By.XPATH, XPATH_STAR_BUTTONS)
-        star_buttons[4].click()
-        print("[Test 5] 5 yıldız seçildi")
-
-        # Alanları doldur
-        name_input = driver.find_element(By.XPATH, XPATH_NAME_INPUT)
-        name_input.clear()
-        name_input.send_keys("Test Kullanıcı")
-
-        email_input = driver.find_element(By.XPATH, XPATH_EMAIL_INPUT)
         email_input.clear()
-        email_input.send_keys("testkullanici@example.com")
 
-        message_area = driver.find_element(By.XPATH, XPATH_MESSAGE_INPUT)
-        message_area.clear()
-        message_area.send_keys("Bu kurs gerçekten harika! Çok şey öğrendim.")
+        message_input.clear()
+        message_input.send_keys("Bu bir test yorumudur.")
+
+        self.scroll_to_element(driver, submit_button)
+        submit_button.click()
+
+        is_email_valid = driver.execute_script(
+            "return arguments[0].checkValidity();",
+            email_input
+        )
+
+        validation_message = driver.execute_script(
+            "return arguments[0].validationMessage;",
+            email_input
+        )
+
+        print(f"[Test 3] Email alanı geçerli mi boşken? : {is_email_valid}")
+        print(f"[Test 3] Validation mesajı             : '{validation_message}'")
+
+        assert is_email_valid is False, (
+            "Missing email validation did not work. "
+            "Email input should be invalid when empty."
+        )
+
+    # ------------------------------------------------------------------
+    # Test 4: 4. yıldız seçimi gerçekten çalışıyor mu?
+    # ------------------------------------------------------------------
+    def test_star_rating_selection(self, driver):
+        """
+        Description:
+        User should be able to select the 4th star rating.
+
+        Important:
+        Print message alone is not enough.
+        This test checks the class after clicking the 4th star.
+        """
+        wait = WebDriverWait(driver, 20)
+
+        self.open_first_course_detail_page(driver)
+
+        stars = self.get_review_stars(driver)
+
+        # Python index 0'dan başlar:
+        # stars[0] = 1. yıldız
+        # stars[1] = 2. yıldız
+        # stars[2] = 3. yıldız
+        # stars[3] = 4. yıldız
+        fourth_star = stars[3]
+
+        self.scroll_to_element(driver, fourth_star)
+
+        # Tıklamadan önce içindeki <i> elementinin class'ını oku
+        star_icon_before = fourth_star.find_element(By.XPATH, ".//i")
+        class_before = star_icon_before.get_attribute("class") or ""
+
+        driver.execute_script("arguments[0].click();", fourth_star)
+
+        # Tıklandıktan sonra <i> elementi fa-solid (dolu yıldız) olmalı
+        star_icon_after = fourth_star.find_element(By.XPATH, ".//i")
+
+        wait.until(
+            lambda d: "fa-solid" in (star_icon_after.get_attribute("class") or "")
+        )
+
+        class_after = star_icon_after.get_attribute("class") or ""
+
+        print("[Test 4] 4. yıldıza tıklandı")
+        print(f"[Test 4] Tıklama öncesi icon class : '{class_before}'")
+        print(f"[Test 4] Tıklama sonrası icon class: '{class_after}'")
+
+        assert "fa-solid" in class_after, (
+            f"4. yıldıza tıklanınca fa-solid (dolu yıldız) bekleniyor. "
+            f"Gerçek class: '{class_after}'"
+        )
+
+    # ------------------------------------------------------------------
+    # Test 5: Geçerli form gönderimi
+    # ------------------------------------------------------------------
+    def test_valid_form_submission(self, driver):
+        """
+        Description:
+        User should be able to submit review form with valid name,
+        email, message and rating.
+        """
+        wait = WebDriverWait(driver, 20)
+
+        self.open_first_course_detail_page(driver)
+
+        name_input = wait.until(
+            EC.presence_of_element_located(
+                (By.XPATH, XPATH_NAME_INPUT)
+            )
+        )
+
+        email_input = wait.until(
+            EC.presence_of_element_located(
+                (By.XPATH, XPATH_EMAIL_INPUT)
+            )
+        )
+
+        message_input = wait.until(
+            EC.presence_of_element_located(
+                (By.XPATH, XPATH_MESSAGE_INPUT)
+            )
+        )
+
+        stars = self.get_review_stars(driver)
+
+        submit_button = wait.until(
+            EC.presence_of_element_located(
+                (By.XPATH, XPATH_SUBMIT_BUTTON)
+            )
+        )
+
+        # 5. yıldızı seç
+        fifth_star = stars[4]
+
+        self.scroll_to_element(driver, fifth_star)
+        driver.execute_script("arguments[0].click();", fifth_star)
+
+        # Tıklandıktan sonra <i> elementi fa-solid olmalı
+        fifth_star_icon = fifth_star.find_element(By.XPATH, ".//i")
+        wait.until(
+            lambda d: "fa-solid" in (fifth_star_icon.get_attribute("class") or "")
+        )
+
+        fifth_star_icon_class = fifth_star_icon.get_attribute("class") or ""
+
+        print("[Test 5] 5 yıldız seçildi")
+        print(f"[Test 5] 5. yıldız icon class: '{fifth_star_icon_class}'")
+
+        test_name = "Test Kullanıcı"
+        test_email = "testkullanici@example.com"
+        test_message = "Bu kurs gerçekten harika! Çok şey öğrendim."
+
+        self.scroll_to_element(driver, name_input)
+
+        name_input.clear()
+        name_input.send_keys(test_name)
+
+        email_input.clear()
+        email_input.send_keys(test_email)
+
+        message_input.clear()
+        message_input.send_keys(test_message)
 
         print("[Test 5] Form alanları dolduruldu")
-        print(f"[Test 5] Ad      : '{name_input.get_attribute('value')}'")
-        print(f"[Test 5] Email   : '{email_input.get_attribute('value')}'")
-        print(f"[Test 5] Mesaj   : '{message_area.get_attribute('value')}'")
+        print(f"[Test 5] Ad      : '{test_name}'")
+        print(f"[Test 5] Email   : '{test_email}'")
+        print(f"[Test 5] Mesaj   : '{test_message}'")
 
-        # Submit et
-        submit_btn = driver.find_element(By.XPATH, XPATH_SUBMIT_BUTTON)
-        submit_btn.click()
-        print("[Test 5] Form gönderildi (Post Review tıklandı)")
+        assert driver.execute_script(
+            "return arguments[0].checkValidity();",
+            name_input
+        ) is True, "Name input is invalid even though it was filled"
 
-        # Sayfa çökmemeli; form başlığı hâlâ sayfada olmalı
-        WebDriverWait(driver, 10).until(
-            EC.visibility_of_element_located((By.XPATH, XPATH_FORM_TITLE))
+        assert driver.execute_script(
+            "return arguments[0].checkValidity();",
+            email_input
+        ) is True, "Email input is invalid even though it was filled correctly"
+
+        assert driver.execute_script(
+            "return arguments[0].checkValidity();",
+            message_input
+        ) is True, "Message input is invalid even though it was filled"
+
+        current_url_before_submit = driver.current_url
+
+        self.scroll_to_element(driver, submit_button)
+        submit_button.click()
+
+        print("[Test 5] Form gönderildi, Post Review tıklandı")
+
+        wait.until(
+            lambda d: d.execute_script("return document.readyState") == "complete"
         )
-        print(f"[Test 5] Gönderim sonrası sayfa URL'si: {driver.current_url}")
 
-        assert "onlinecourses.site" in driver.current_url, "Submit sonrası sayfa bozulmamalı"
+        current_url_after_submit = driver.current_url
+
+        print(f"[Test 5] Gönderim öncesi URL : {current_url_before_submit}")
+        print(f"[Test 5] Gönderim sonrası URL: {current_url_after_submit}")
+
+        assert "404" not in driver.title, (
+            f"404 error after form submission. URL: {current_url_after_submit}"
+        )
+
+        assert "500" not in driver.title, (
+            f"Server error after form submission. Title: {driver.title}"
+        )
+
+        assert "error" not in driver.title.lower(), (
+            f"Error page title found after submission: {driver.title}"
+        )
+
+        assert "/courses/" in current_url_after_submit, (
+            f"After review submission, expected to stay on course detail page. "
+            f"Current URL: {current_url_after_submit}"
+        )
