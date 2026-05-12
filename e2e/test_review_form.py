@@ -27,17 +27,13 @@ XPATH_COURSE_TITLE_LINK = ".//h5/a[contains(@class,'hover:text-edpurple')]"
 
 # Review form locators
 XPATH_REVIEW_FORM_TITLE = "//*[contains(text(),'Write a Review')]"
-XPATH_REVIEW_FORM = "//form"
 
 XPATH_NAME_INPUT = "//input[@name='name' or @placeholder='Your Name']"
 XPATH_EMAIL_INPUT = "//input[@name='email' or @placeholder='Your Email']"
 XPATH_MESSAGE_INPUT = "//textarea[@name='message' or @placeholder='Your Message']"
 
-# Yıldız butonları — StarRating bileşeni form'un DIŞINDA render edilir,
-# bu yüzden form context'inden değil, sayfa genelinden aranır.
 XPATH_STAR_BUTTONS = "//div[contains(@class,'mb-[14px]')]//button[@type='button']"
 
-# Submit butonu — type='submit' + bg-edpurple class ile benzersiz şekilde hedeflenir
 XPATH_SUBMIT_BUTTON = "//button[@type='submit' and contains(@class,'bg-edpurple')]"
 
 
@@ -195,6 +191,8 @@ class TestReviewForm:
             "Submit button text is empty"
         )
 
+        input("\n[Test 1] Tamamlandı — devam için Enter'a bas...")
+
     # ------------------------------------------------------------------
     # Test 2: Boş form validation çalışıyor mu?
     # ------------------------------------------------------------------
@@ -241,6 +239,8 @@ class TestReviewForm:
             "Empty form validation did not work. "
             "Name input should be invalid when empty."
         )
+
+        input("\n[Test 2] Tamamlandı — devam için Enter'a bas...")
 
     # ------------------------------------------------------------------
     # Test 3: Email boşken validation çalışıyor mu?
@@ -310,6 +310,8 @@ class TestReviewForm:
             "Email input should be invalid when empty."
         )
 
+        input("\n[Test 3] Tamamlandı — devam için Enter'a bas...")
+
     # ------------------------------------------------------------------
     # Test 4: 4. yıldız seçimi gerçekten çalışıyor mu?
     # ------------------------------------------------------------------
@@ -360,6 +362,8 @@ class TestReviewForm:
             f"4. yıldıza tıklanınca fa-solid (dolu yıldız) bekleniyor. "
             f"Gerçek class: '{class_after}'"
         )
+
+        input("\n[Test 4] Tamamlandı — devam için Enter'a bas...")
 
     # ------------------------------------------------------------------
     # Test 5: Geçerli form gönderimi
@@ -432,6 +436,7 @@ class TestReviewForm:
         message_input.clear()
         message_input.send_keys(test_message)
 
+
         print("[Test 5] Form alanları dolduruldu")
         print(f"[Test 5] Ad      : '{test_name}'")
         print(f"[Test 5] Email   : '{test_email}'")
@@ -467,6 +472,7 @@ class TestReviewForm:
 
         print(f"[Test 5] Gönderim öncesi URL : {current_url_before_submit}")
         print(f"[Test 5] Gönderim sonrası URL: {current_url_after_submit}")
+        input("\n[Test 5] Tamamlandı — devam için Enter'a bas...")
 
         assert "404" not in driver.title, (
             f"404 error after form submission. URL: {current_url_after_submit}"
