@@ -9,7 +9,7 @@ Verifies that the Login form displays validation errors correctly,
 handles invalid credentials gracefully, and successfully logs in
 a registered user with valid credentials.
 
-Task #132 — Two test functions:
+Task #132 — Two test functions;
   - test_login_form_validation()
   - test_login_form_successful_submission()
 
