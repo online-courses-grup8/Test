@@ -31,27 +31,20 @@ from selenium.webdriver.support import expected_conditions as EC
 
 LOGIN_URL = "https://onlinecourses.site/login"
 
-# Test credentials (registered user)
 TEST_EMAIL    = "ozrdursun@gmail.com"
 TEST_PASSWORD = "Dursun123."
 
-# Form field locators
 XPATH_EMAIL_INPUT    = "//input[@id='email']"
 XPATH_PASSWORD_INPUT = "//input[@id='password']"
 XPATH_SUBMIT_BUTTON  = "//main//button[@type='submit']"
 
-# Error locators
-# Inline field errors — rendered by Field component as <p class="text-[11px] text-red-500">
 XPATH_EMAIL_ERROR    = "//label[normalize-space()='Email address']/following-sibling::p[contains(@class,'text-red')]"
 XPATH_PASSWORD_ERROR = "//label[normalize-space()='Password']/following-sibling::p[contains(@class,'text-red')]"
 
-# Global error banner — <p role="alert"> inside the form
 XPATH_GLOBAL_ERROR   = "//p[@role='alert']"
 
-# Any visible error on the page (inline OR global)
 XPATH_ANY_ERROR      = "//*[contains(@class,'text-red') or @role='alert']"
 
-# Success state — shown after successful login
 XPATH_SUCCESS_HEADING = "//*[normalize-space()='Welcome back!']"
 
 
